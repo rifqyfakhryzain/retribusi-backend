@@ -1,7 +1,15 @@
+const env = require("../../config/env.js");
+
 /**
  * Konfigurasi Geospasial Pasar Cicalengka
  * Sumber: Pemetaan Wilayah Pasar Sehat Sabilulungan Cicalengka, Kab. Bandung
  */
+
+// Radius bumi dalam meter untuk rumus Haversine
+const EARTH_RADIUS_METERS = 6371000;
+
+// Radius perimeter pasar dari titik tengah gedung (meter)
+const MARKET_PERIMETER_RADIUS_METERS = 120;
 
 // Poligon Batas Fisik Gedung Pasar Cicalengka [Latitude, Longitude]
 // Disesuaikan ke perimeter lokasi saat ini (-7.02347, 107.73834)
@@ -22,19 +30,21 @@ const PASAR_CENTER = {
 const BUFFER_TOLERANCE_METERS = 50;
 
 // Batas toleransi akurasi maksimum GPS ponsel (meter)
-const DEFAULT_MAX_ACCURACY = Number(process.env.MAX_GPS_ACCURACY_METERS) || 500;
+const DEFAULT_MAX_ACCURACY = env.MAX_GPS_ACCURACY_METERS;
 
 // Mode Pengujian / Simulasi Meja Kerja (Indoor Testing)
-const GEOFENCE_DEV_MODE = process.env.GEOFENCE_DEV_MODE === "true";
+const GEOFENCE_DEV_MODE = env.GEOFENCE_DEV_MODE;
 
 // Titik Uji Coba Simulasi (Lokasi saat petugas menguji dari meja kerja/kamar Android)
 const DEV_TEST_LOCATION = {
   latitude: -7.02347,
   longitude: 107.73834,
-  radiusMeters: 1000, // Radius toleransi uji coba meja kerja
+  radiusMeters: 1000,
 };
 
 module.exports = {
+  EARTH_RADIUS_METERS,
+  MARKET_PERIMETER_RADIUS_METERS,
   PASAR_CICALENGKA_POLYGON,
   PASAR_CENTER,
   BUFFER_TOLERANCE_METERS,
