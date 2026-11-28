@@ -1,12 +1,11 @@
 const retribusiService = require("./retribusi.service.js");
+const { sendSuccess } = require("../../utils/response.js");
+const { eventBus, EVENTS } = require("../../utils/eventBus.js");
 
 /**
  * Controller: Pembayaran Retribusi (Petugas Lapangan)
- * Dilengkapi Pemicu WebSocket (Socket.io) ke Dasbor Real-Time
  */
-const bayarRetribusi = async (req, res) => {
-  const io = req.app.get("io");
-
+const bayarRetribusi = async (req, res, next) => {
   try {
     const { qr_token, latitude, longitude, accuracy } = req.body;
     const userId = req.user.id;
@@ -16,62 +15,35 @@ const bayarRetribusi = async (req, res) => {
       userId,
       namaPetugas,
       qr_token,
-      latitude: Number(latitude),
-      longitude: Number(longitude),
-      accuracy: Number(accuracy),
+      latitude,
+      longitude,
+      accuracy,
     });
 
-    // 🚀 Pancarkan sinyal WebSocket secara instan ke seluruh Dasbor Pimpinan yang sedang aktif
-    if (io) {
-      io.emit("transaksi_baru", {
-        type: "TRANSAKSI_LUNAS",
-        data: result,
-        timestamp: new Date(),
-      });
-      console.log(`[Socket.io] Siaran transaksi_baru dipancarkan untuk kios: ${result.kode_kios}`);
-    }
+    eventBus.emit(EVENTS.TRANSAKSI_LUNAS, result);
 
-    return res.status(201).json({
-      status: "success",
-      message: `Pembayaran retribusi kios ${result.kode_kios} berhasil diverifikasi dan disetorkan!`,
-      data: result,
-    });
+    return sendSuccess(
+      res,
+      `Pembayaran retribusi kios ${result.kode_kios} berhasil diverifikasi dan disetorkan!`,
+      result,
+      201
+    );
   } catch (error) {
-    // ⚠️ Pancarkan peringatan fraud jika terjadi penolakan geofence / sinyal satelit
-    if (io) {
-      io.emit("fraud_terdeteksi", {
-        type: "FRAUD_REJECTED",
-        message: error.message,
-        timestamp: new Date(),
-      });
-      console.warn(`[Socket.io] Siaran fraud_terdeteksi dipancarkan: ${error.message}`);
-    }
-
-    return res.status(400).json({
-      status: "error",
-      message: error.message || "Gagal memproses pembayaran retribusi",
-    });
+    eventBus.emit(EVENTS.FRAUD_TERDETEKSI, { message: error.message });
+    next(error);
   }
 };
 
 /**
  * Controller: Riwayat Transaksi Sesi Petugas
  */
-const getRiwayatPetugas = async (req, res) => {
+const getRiwayatPetugas = async (req, res, next) => {
   try {
     const userId = req.user.id;
     const riwayat = await retribusiService.getRiwayatPetugas(userId);
-
-    return res.status(200).json({
-      status: "success",
-      message: "Riwayat transaksi berhasil diambil",
-      data: riwayat,
-    });
+    return sendSuccess(res, "Riwayat transaksi berhasil diambil", riwayat);
   } catch (error) {
-    return res.status(500).json({
-      status: "error",
-      message: error.message || "Gagal mengambil riwayat transaksi",
-    });
+    next(error);
   }
 };
 
@@ -79,22 +51,13 @@ const getRiwayatPetugas = async (req, res) => {
  * Controller: Seluruh Log Transaksi untuk Dasbor Monitoring Admin UPTD
  * Mendukung query params: ?tanggal=YYYY-MM-DD & limit=100
  */
-const getAllTransactions = async (req, res) => {
+const getAllTransactions = async (req, res, next) => {
   try {
-    res.set("Cache-Control", "no-store, no-cache, must-revalidate");
     const { tanggal, limit } = req.query;
     const list = await retribusiService.getAllTransactions({ tanggal, limit });
-
-    return res.status(200).json({
-      status: "success",
-      message: "Seluruh log transaksi berhasil diambil",
-      data: list,
-    });
+    return sendSuccess(res, "Seluruh log transaksi berhasil diambil", list);
   } catch (error) {
-    return res.status(500).json({
-      status: "error",
-      message: error.message || "Gagal mengambil seluruh transaksi",
-    });
+    next(error);
   }
 };
 
@@ -102,22 +65,13 @@ const getAllTransactions = async (req, res) => {
  * Controller: Ringkasan Statistik Transaksi
  * Mendukung query params: ?tanggal=YYYY-MM-DD (default: hari ini)
  */
-const getStatistikHariIni = async (req, res) => {
+const getStatistikHariIni = async (req, res, next) => {
   try {
-    res.set("Cache-Control", "no-store, no-cache, must-revalidate");
     const { tanggal } = req.query;
     const statistik = await retribusiService.getStatistikHariIni(tanggal);
-
-    return res.status(200).json({
-      status: "success",
-      message: "Statistik harian berhasil diambil",
-      data: statistik,
-    });
+    return sendSuccess(res, "Statistik harian berhasil diambil", statistik);
   } catch (error) {
-    return res.status(500).json({
-      status: "error",
-      message: error.message || "Gagal mengambil statistik harian",
-    });
+    next(error);
   }
 };
 
