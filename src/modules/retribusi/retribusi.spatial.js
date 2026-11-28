@@ -1,8 +1,9 @@
 const {
+  EARTH_RADIUS_METERS,
+  MARKET_PERIMETER_RADIUS_METERS,
   PASAR_CICALENGKA_POLYGON,
   PASAR_CENTER,
   BUFFER_TOLERANCE_METERS,
-  DEFAULT_MAX_ACCURACY,
   GEOFENCE_DEV_MODE,
   DEV_TEST_LOCATION,
 } = require("./retribusi.constant.js");
@@ -11,7 +12,7 @@ const {
  * Menghitung jarak antara dua koordinat geografis menggunakan Rumus Haversine (dalam meter)
  */
 function calculateHaversineDistance(lat1, lon1, lat2, lon2) {
-  const R = 6371000; // Radius bumi dalam meter
+  const R = EARTH_RADIUS_METERS;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLon = ((lon2 - lon1) * Math.PI) / 180;
 
@@ -23,15 +24,13 @@ function calculateHaversineDistance(lat1, lon1, lat2, lon2) {
       Math.sin(dLon / 2);
 
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c; // Hasil dalam meter
+  return R * c;
 }
 
 /**
  * Algoritma Point-in-Polygon (Ray Casting / Even-Odd Rule)
- * Menentukan apakah titik koordinat berada di dalam area batas poligon.
- *
  * @param {[number, number]} point [latitude, longitude]
- * @param {Array<[number, number]>} polygon Array koordinat sudut poligon [[lat, lng], ...]
+ * @param {Array<[number, number]>} polygon
  * @returns {boolean} true jika di dalam poligon
  */
 function isPointInPolygon(point, polygon) {
@@ -52,15 +51,12 @@ function isPointInPolygon(point, polygon) {
 }
 
 /**
- * Evaluasi Lengkap Validasi Geofencing:
- * Pengecekan Ray Casting poligon Pasar Cicalengka
- * Pengecekan toleransi penyangga jarak (Buffer Haversine)
- * Dukungan Mode Pengujian Meja Kerja (DEV_MODE)
+ * Evaluasi Validasi Geofencing
  */
 function validateGeofence(latitude, longitude, namaPetugas = "Petugas") {
   const point = [latitude, longitude];
 
-  // Uji Poligon Resmi Pasar Cicalengka
+  // 1. Uji Poligon Fisik Gedung Pasar Cicalengka
   const inMarketPolygon = isPointInPolygon(point, PASAR_CICALENGKA_POLYGON);
   if (inMarketPolygon) {
     return {
@@ -71,21 +67,20 @@ function validateGeofence(latitude, longitude, namaPetugas = "Petugas") {
         latitude,
         longitude,
         PASAR_CENTER.latitude,
-        PASAR_CENTER.longitude,
+        PASAR_CENTER.longitude
       ),
     };
   }
 
-  // Uji Toleransi Buffer di Sekitar Batas Luar Pasar
+  // 2. Uji Toleransi Buffer Perimeter di Sekitar Pasar
   const distToCenter = calculateHaversineDistance(
     latitude,
     longitude,
     PASAR_CENTER.latitude,
-    PASAR_CENTER.longitude,
+    PASAR_CENTER.longitude
   );
 
-  // Jika masih dalam radius toleransi pasar (misal ~120 meter dari titik tengah gedung)
-  if (distToCenter <= 120 + BUFFER_TOLERANCE_METERS) {
+  if (distToCenter <= MARKET_PERIMETER_RADIUS_METERS + BUFFER_TOLERANCE_METERS) {
     return {
       isValid: true,
       reason: `Koordinat berada dalam zona penyangga (+${BUFFER_TOLERANCE_METERS}m) Pasar Cicalengka`,
@@ -93,13 +88,13 @@ function validateGeofence(latitude, longitude, namaPetugas = "Petugas") {
     };
   }
 
-  // Uji Mode Development / Meja Kerja Uji Coba Mahasiswa
+  // 3. Uji Mode Development / Simulasi Meja Kerja
   if (GEOFENCE_DEV_MODE) {
     const distToDev = calculateHaversineDistance(
       latitude,
       longitude,
       DEV_TEST_LOCATION.latitude,
-      DEV_TEST_LOCATION.longitude,
+      DEV_TEST_LOCATION.longitude
     );
 
     if (distToDev <= DEV_TEST_LOCATION.radiusMeters) {
@@ -112,7 +107,7 @@ function validateGeofence(latitude, longitude, namaPetugas = "Petugas") {
     }
   }
 
-  // Gagal: Berada di Luar Radius
+  // Gagal: Berada di Luar Wilayah Pasar
   const officerName = namaPetugas || "Petugas";
   return {
     isValid: false,
