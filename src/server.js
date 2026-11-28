@@ -1,25 +1,24 @@
-require("dotenv").config();
 const http = require("http");
 const { Server } = require("socket.io");
+const env = require("./config/env.js");
 const app = require("./app.js");
+const { initRetribusiSocket } = require("./socket/retribusi.socket.js");
 
-const PORT = process.env.PORT || 3000;
+const PORT = env.PORT;
 
-// Buat HTTP server yang membungkus Express
 const server = http.createServer(app);
 
-// Inisialisasi Socket.io server dengan konfigurasi CORS
 const io = new Server(server, {
   cors: {
-    origin: "*", // Mengizinkan akses dari Vite dev & Vercel production
+    origin: "*",
     methods: ["GET", "POST"],
   },
 });
 
-// Sematkan instance io ke Express app agar dapat diakses dari controller
 app.set("io", io);
 
-// Lifecycle listener koneksi WebSocket
+initRetribusiSocket(io);
+
 io.on("connection", (socket) => {
   console.log(`[Socket.io] Client terhubung secara real-time: ${socket.id}`);
 
@@ -29,5 +28,5 @@ io.on("connection", (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`🚀 Server HTTP & Socket.io aktif di http://localhost:${PORT}`);
+  console.log(`Server HTTP & Socket.io aktif di http://localhost:${PORT}`);
 });
