@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const { notFoundHandler, errorHandler } = require("./middlewares/error.middleware.js");
 
 const app = express();
 
@@ -18,5 +19,9 @@ app.use("/api/retribusi", retribusiRoute);
 app.get("/", (req, res) => {
   res.json({ status: "success", message: "API retribusi Pasar Aktif" });
 });
+
+// Middleware 404 & Global Error Handling
+app.use(notFoundHandler);
+app.use(errorHandler);
 
 module.exports = app;
