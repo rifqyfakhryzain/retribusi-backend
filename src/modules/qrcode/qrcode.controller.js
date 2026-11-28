@@ -1,22 +1,16 @@
-const qrcodeService = require("./qrcode.service");
+const qrcodeService = require("./qrcode.service.js");
+const { sendSuccess } = require("../../utils/response.js");
 
 /**
  * Controller untuk menerbitkan QR Code lapak pedagang baru
  * Akses: Khusus Role ADMIN (UPTD Pasar)
  */
-const generateKiosQr = async (req, res) => {
+const generateKiosQr = async (req, res, next) => {
   try {
     const result = await qrcodeService.generateKiosQr(req.body);
-    res.status(201).json({
-      status: "success",
-      message: "QR Code kios berhasil diterbitkan",
-      data: result,
-    });
+    return sendSuccess(res, "QR Code kios berhasil diterbitkan", result, 201);
   } catch (error) {
-    res.status(400).json({
-      status: "error",
-      message: error.message,
-    });
+    next(error);
   }
 };
 
@@ -24,20 +18,13 @@ const generateKiosQr = async (req, res) => {
  * Controller untuk memverifikasi keaslian QR Code saat dipindai kamera petugas
  * Akses: PETUGAS & ADMIN
  */
-const verifyKiosQr = async (req, res) => {
+const verifyKiosQr = async (req, res, next) => {
   try {
     const { qr_token } = req.body;
     const result = await qrcodeService.verifyKiosQr(qr_token);
-    res.json({
-      status: "success",
-      message: "QR Code valid dan terverifikasi",
-      data: result,
-    });
+    return sendSuccess(res, "QR Code valid dan terverifikasi", result);
   } catch (error) {
-    res.status(400).json({
-      status: "error",
-      message: error.message,
-    });
+    next(error);
   }
 };
 
@@ -45,38 +32,24 @@ const verifyKiosQr = async (req, res) => {
  * Controller untuk mengambil seluruh daftar kios beserta gambar QR Code-nya
  * Akses: ADMIN & PETUGAS
  */
-const listKios = async (req, res) => {
+const listKios = async (req, res, next) => {
   try {
     const result = await qrcodeService.listAllKios();
-    res.json({
-      status: "success",
-      message: "Daftar kios berhasil diambil",
-      data: result,
-    });
+    return sendSuccess(res, "Daftar kios berhasil diambil", result);
   } catch (error) {
-    res.status(500).json({
-      status: "error",
-      message: error.message,
-    });
+    next(error);
   }
 };
 
 /**
  * Controller untuk mengambil detail kios berdasarkan ID
  */
-const getKiosDetail = async (req, res) => {
+const getKiosDetail = async (req, res, next) => {
   try {
     const result = await qrcodeService.getKiosById(req.params.id);
-    res.json({
-      status: "success",
-      message: "Data kios berhasil diambil",
-      data: result,
-    });
+    return sendSuccess(res, "Data kios berhasil diambil", result);
   } catch (error) {
-    res.status(404).json({
-      status: "error",
-      message: error.message,
-    });
+    next(error);
   }
 };
 
