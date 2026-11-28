@@ -1,16 +1,18 @@
 const bcrypt = require("bcrypt");
-const prisma = require("../../config/prisma.js");
 const jwt = require("jsonwebtoken");
+const prisma = require("../../config/prisma.js");
+const env = require("../../config/env.js");
+const { UnauthorizedError } = require("../../utils/errors.js");
 
 const prosesLogin = async (username, password) => {
   const user = await prisma.user.findUnique({ where: { username } });
   if (!user) {
-    throw new Error("Username tidak ditemukan");
+    throw new UnauthorizedError("Username atau password salah");
   }
 
   const isPasswordValid = await bcrypt.compare(password, user.password);
   if (!isPasswordValid) {
-    throw new Error("Password salah");
+    throw new UnauthorizedError("Username atau password salah");
   }
 
   const token = jwt.sign(
@@ -20,8 +22,8 @@ const prosesLogin = async (username, password) => {
       nama: user.nama,
       role: user.role,
     },
-    process.env.JWT_SECRET,
-    { expiresIn: "1h" },
+    env.JWT_SECRET,
+    { expiresIn: env.JWT_EXPIRES_IN }
   );
 
   return {
