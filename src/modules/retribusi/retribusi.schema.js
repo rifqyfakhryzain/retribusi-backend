@@ -1,5 +1,7 @@
 const { z } = require("zod");
 
+const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
 const bayarRetribusiSchema = z.object({
   qr_token: z
     .string({
@@ -31,6 +33,23 @@ const bayarRetribusiSchema = z.object({
     .min(0, "Akurasi GPS tidak boleh negatif"),
 });
 
+const getAllTransactionsQuerySchema = z.object({
+  tanggal: z
+    .string()
+    .regex(dateRegex, "Format tanggal harus YYYY-MM-DD")
+    .optional(),
+  limit: z.coerce.number().positive("Limit harus angka positif").optional(),
+});
+
+const getStatistikQuerySchema = z.object({
+  tanggal: z
+    .string()
+    .regex(dateRegex, "Format tanggal harus YYYY-MM-DD")
+    .optional(),
+});
+
 module.exports = {
   bayarRetribusiSchema,
+  getAllTransactionsQuerySchema,
+  getStatistikQuerySchema,
 };
