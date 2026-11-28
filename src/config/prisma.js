@@ -1,10 +1,9 @@
-require("dotenv").config();
-
 const { Pool } = require("pg");
 const { PrismaPg } = require("@prisma/adapter-pg");
-const { PrismaClient, Prisma } = require("@prisma/client");
+const { PrismaClient } = require("@prisma/client");
+const env = require("./env.js");
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString = env.DATABASE_URL;
 const pool = new Pool({
   connectionString,
 });
