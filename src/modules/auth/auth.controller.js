@@ -1,22 +1,19 @@
-const authService = require("./auth.service");
+const authService = require("./auth.service.js");
+const { sendSuccess } = require("../../utils/response.js");
 
-const loginPetugas = async (req, res) => {
+const loginPetugas = async (req, res, next) => {
   try {
     const { username, password } = req.body;
     const result = await authService.prosesLogin(username, password);
-    res.json({ status: "success", message: "Login berhasil", data: result });
+    return sendSuccess(res, "Login berhasil", result);
   } catch (error) {
-    res.status(401).json({ status: "error", message: error.message });
+    next(error);
   }
 };
 
 const getProfile = async (req, res) => {
-  res.json({
-    status: "success",
-    message: "Profil pengguna berhasil diambil",
-    data: {
-      user: req.user,
-    },
+  return sendSuccess(res, "Profil pengguna berhasil diambil", {
+    user: req.user,
   });
 };
 
