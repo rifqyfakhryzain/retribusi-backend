@@ -2,9 +2,15 @@ const prisma = require("../../config/prisma.js");
 const { verifyKiosQr } = require("../qrcode/qrcode.service.js");
 const { validateGeofence } = require("./retribusi.spatial.js");
 const { DEFAULT_MAX_ACCURACY } = require("./retribusi.constant.js");
+const { toTransactionDTO } = require("./retribusi.mapper.js");
+const { getDateRangeOfDay } = require("../../utils/date.js");
+const {
+  BadRequestError,
+  FraudAlertError,
+} = require("../../utils/errors.js");
 
 /**
- * Logika Transaksi Pelunasan Retribusi Lapak
+ * Transaksi Pelunasan Retribusi Lapak
  */
 const bayarRetribusi = async ({
   userId,
@@ -14,23 +20,19 @@ const bayarRetribusi = async ({
   longitude,
   accuracy,
 }) => {
-  // Verifikasi Kriptografi QR Code (Integritas HMAC-SHA256 & Cek DB)
   const kios = await verifyKiosQr(qr_token);
 
-  // Filter Mutu Sinyal Satelit (Anti GPS Spoofing & Deviasi Parah)
   if (accuracy > DEFAULT_MAX_ACCURACY) {
-    throw new Error(
+    throw new BadRequestError(
       `Peringatan Sinyal: Akurasi GPS ponsel terlalu rendah (±${accuracy.toFixed(
-        1,
-      )}m > toleransi ${DEFAULT_MAX_ACCURACY}m). Silakan dekati area terbuka untuk memperkuat sinyal satelit!`,
+        1
+      )}m > toleransi ${DEFAULT_MAX_ACCURACY}m). Silakan dekati area terbuka untuk memperkuat sinyal satelit!`
     );
   }
 
-  // Komputasi Algoritma Spasial (Ray Casting Point-in-Polygon) - Wajib untuk Seluruh Kios / Lantai
   const geoResult = validateGeofence(latitude, longitude, namaPetugas);
 
   if (!geoResult.isValid) {
-    // Catat log transaksi yang ditolak untuk kebutuhan investigasi audit anti-fraud
     await prisma.transaksi_retribusi.create({
       data: {
         kios_id: kios.id,
@@ -46,14 +48,9 @@ const bayarRetribusi = async ({
       },
     });
 
-    throw new Error(geoResult.reason);
+    throw new FraudAlertError(geoResult.reason);
   }
 
-  const isGeofenceValid = true;
-  const isBasementBypass = false;
-  const catatan = geoResult.reason;
-
-  // Simpan Transaksi Sah ke Neon PostgreSQL
   const transaksi = await prisma.transaksi_retribusi.create({
     data: {
       kios_id: kios.id,
@@ -62,10 +59,10 @@ const bayarRetribusi = async ({
       latitude,
       longitude,
       accuracy,
-      is_geofence_valid: isGeofenceValid,
-      is_basement_bypass: isBasementBypass,
+      is_geofence_valid: true,
+      is_basement_bypass: false,
       status: "LUNAS",
-      catatan,
+      catatan: geoResult.reason,
     },
     include: {
       kios: true,
@@ -79,34 +76,14 @@ const bayarRetribusi = async ({
     },
   });
 
-  return {
-    id: transaksi.id,
-    kode_kios: kios.kode_kios,
-    nama_pemilik: kios.nama_pemilik,
-    jenis_dagangan: kios.jenis_dagangan,
-    lantai: kios.lantai,
-    nominal: transaksi.nominal,
-    petugas: transaksi.petugas ? transaksi.petugas.nama : "Petugas",
-    latitude: transaksi.latitude,
-    longitude: transaksi.longitude,
-    accuracy: transaksi.accuracy,
-    is_geofence_valid: transaksi.is_geofence_valid,
-    is_basement_bypass: transaksi.is_basement_bypass,
-    status: transaksi.status,
-    catatan: transaksi.catatan,
-    created_at: transaksi.created_at,
-  };
+  return toTransactionDTO(transaksi);
 };
 
 /**
- * Mengambil Riwayat Transaksi Penagihan Petugas Tertentu (Khusus Hari Ini Saja)
+ * Mengambil Riwayat Transaksi Penagihan Petugas (Khusus Hari Ini)
  */
 const getRiwayatPetugas = async (userId) => {
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
-
-  const endOfDay = new Date();
-  endOfDay.setHours(23, 59, 59, 999);
+  const { startOfDay, endOfDay } = getDateRangeOfDay();
 
   const list = await prisma.transaksi_retribusi.findMany({
     where: {
@@ -126,38 +103,20 @@ const getRiwayatPetugas = async (userId) => {
     },
   });
 
-  return list.map((item) => ({
-    id: item.id,
-    kode_kios: item.kios.kode_kios,
-    nama_pemilik: item.kios.nama_pemilik,
-    jenis_dagangan: item.kios.jenis_dagangan,
-    lantai: item.kios.lantai,
-    nominal: item.nominal,
-    latitude: item.latitude,
-    longitude: item.longitude,
-    accuracy: item.accuracy,
-    is_geofence_valid: item.is_geofence_valid,
-    is_basement_bypass: item.is_basement_bypass,
-    status: item.status,
-    catatan: item.catatan,
-    created_at: item.created_at,
-  }));
+  return list.map(toTransactionDTO);
 };
 
 /**
  * Mengambil Seluruh Transaksi untuk Dasbor Monitoring Real-Time (Admin UPTD)
- * Mendukung filter tanggal spesifik (format YYYY-MM-DD) dan batas limit
  */
 const getAllTransactions = async (param = {}) => {
-  let limit = typeof param === "number" ? param : param?.limit;
-  let tanggal = typeof param === "object" ? param?.tanggal : undefined;
+  const limit = typeof param === "number" ? param : param?.limit;
+  const tanggal = typeof param === "object" ? param?.tanggal : undefined;
 
-  let whereClause = {};
+  const whereClause = {};
 
   if (tanggal) {
-    const [year, month, day] = tanggal.split("-").map(Number);
-    const startOfDay = new Date(year, month - 1, day, 0, 0, 0, 0);
-    const endOfDay = new Date(year, month - 1, day, 23, 59, 59, 999);
+    const { startOfDay, endOfDay } = getDateRangeOfDay(tanggal);
     whereClause.created_at = {
       gte: startOfDay,
       lte: endOfDay,
@@ -186,45 +145,14 @@ const getAllTransactions = async (param = {}) => {
   }
 
   const list = await prisma.transaksi_retribusi.findMany(queryOptions);
-
-  return list.map((item) => ({
-    id: item.id,
-    kode_kios: item.kios.kode_kios,
-    nama_pemilik: item.kios.nama_pemilik,
-    jenis_dagangan: item.kios.jenis_dagangan,
-    lantai: item.kios.lantai,
-    nominal: item.nominal,
-    petugas: item.petugas ? item.petugas.nama : "Petugas",
-    latitude: item.latitude,
-    longitude: item.longitude,
-    accuracy: item.accuracy,
-    is_geofence_valid: item.is_geofence_valid,
-    is_basement_bypass: item.is_basement_bypass,
-    status: item.status,
-    catatan: item.catatan,
-    created_at: item.created_at,
-  }));
+  return list.map(toTransactionDTO);
 };
 
 /**
  * Statistik Ringkasan Harian (Untuk Monitor & Dasbor)
- * Mendukung parameter tanggal spesifik (YYYY-MM-DD), default ke hari ini
  */
 const getStatistikHariIni = async (tanggal) => {
-  let startOfDay;
-  let endOfDay;
-
-  if (tanggal) {
-    const [year, month, day] = tanggal.split("-").map(Number);
-    startOfDay = new Date(year, month - 1, day, 0, 0, 0, 0);
-    endOfDay = new Date(year, month - 1, day, 23, 59, 59, 999);
-  } else {
-    startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-
-    endOfDay = new Date();
-    endOfDay.setHours(23, 59, 59, 999);
-  }
+  const { startOfDay, endOfDay, formattedDate } = getDateRangeOfDay(tanggal);
 
   const transaksiHariIni = await prisma.transaksi_retribusi.findMany({
     where: {
@@ -241,18 +169,14 @@ const getStatistikHariIni = async (tanggal) => {
   const totalLunas = transaksiHariIni.filter((t) => t.status === "LUNAS");
   const totalNominal = totalLunas.reduce((acc, curr) => acc + curr.nominal, 0);
   const totalFraudDitolak = transaksiHariIni.filter(
-    (t) => t.status === "DITOLAK",
+    (t) => t.status === "DITOLAK"
   ).length;
-
-  const yyyy = startOfDay.getFullYear();
-  const mm = String(startOfDay.getMonth() + 1).padStart(2, "0");
-  const dd = String(startOfDay.getDate()).padStart(2, "0");
 
   return {
     total_transaksi_lunas: totalLunas.length,
     total_nominal_terkumpul: totalNominal,
     total_fraud_ditolak: totalFraudDitolak,
-    tanggal: `${yyyy}-${mm}-${dd}`,
+    tanggal: formattedDate,
   };
 };
 
