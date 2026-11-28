@@ -1,8 +1,13 @@
 const express = require("express");
 const router = express.Router();
 const retribusiController = require("./retribusi.controller.js");
-const { bayarRetribusiSchema } = require("./retribusi.schema.js");
+const {
+  bayarRetribusiSchema,
+  getAllTransactionsQuerySchema,
+  getStatistikQuerySchema,
+} = require("./retribusi.schema.js");
 const validate = require("../../middlewares/validator.js");
+const noCache = require("../../middlewares/cache.middleware.js");
 const { verifyToken, authorizeRole } = require("../../middlewares/auth.middleware.js");
 
 // POST /api/retribusi/bayar - Petugas melakukan pelunasan retribusi
@@ -26,6 +31,8 @@ router.get(
 router.get(
   "/semua",
   verifyToken,
+  noCache,
+  validate(getAllTransactionsQuerySchema, "query"),
   retribusiController.getAllTransactions
 );
 
@@ -33,6 +40,8 @@ router.get(
 router.get(
   "/statistik",
   verifyToken,
+  noCache,
+  validate(getStatistikQuerySchema, "query"),
   retribusiController.getStatistikHariIni
 );
 
