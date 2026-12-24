@@ -42,9 +42,13 @@ class ConflictError extends AppError {
 }
 
 class FraudAlertError extends BadRequestError {
-  constructor(message = "Peringatan integritas lokasi / fraud terdeteksi") {
+  constructor(
+    message = "Peringatan integritas lokasi / fraud terdeteksi",
+    details = null,
+  ) {
     super(message);
     this.isFraud = true;
+    this.details = details;
   }
 }
 
