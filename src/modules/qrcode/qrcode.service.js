@@ -13,7 +13,7 @@ const getSecretKey = () => {
   const secret = env.QR_SECRET_KEY;
   if (!secret) {
     throw new Error(
-      "QR_SECRET_KEY belum dikonfigurasi di file environment (.env)"
+      "QR_SECRET_KEY belum dikonfigurasi di file environment (.env)",
     );
   }
   return secret;
@@ -83,7 +83,7 @@ const parseQrDataPayload = (dataString) => {
 };
 
 /**
- * Penerbitan QR Code Baru (Khusus Admin UPTD)
+ * Penerbitan QR Code Baru (Khusus Admin PT. Bangun Niaga Perkasa)
  */
 const generateKiosQr = async ({
   kode_kios,
@@ -100,7 +100,7 @@ const generateKiosQr = async ({
 
   if (existingKios) {
     throw new ConflictError(
-      `Kode kios '${normalizedKode}' sudah terdaftar dalam sistem`
+      `Kode kios '${normalizedKode}' sudah terdaftar dalam sistem`,
     );
   }
 
@@ -133,7 +133,7 @@ const verifyKiosQr = async (qrToken) => {
     decoded = JSON.parse(jsonStr);
   } catch {
     throw new BadRequestError(
-      "Peringatan Fraud: Format token QR Code rusak atau tidak valid!"
+      "Peringatan Fraud: Format token QR Code rusak atau tidak valid!",
     );
   }
 
@@ -143,7 +143,7 @@ const verifyKiosQr = async (qrToken) => {
     typeof decoded.sig !== "string"
   ) {
     throw new BadRequestError(
-      "Peringatan Fraud: Struktur payload QR Code tidak sah!"
+      "Peringatan Fraud: Struktur payload QR Code tidak sah!",
     );
   }
 
@@ -156,7 +156,7 @@ const verifyKiosQr = async (qrToken) => {
     !crypto.timingSafeEqual(receivedSigBuffer, expectedSigBuffer)
   ) {
     throw new BadRequestError(
-      "Peringatan Fraud: QR Code Palsu / Terindikasi Manipulasi!"
+      "Peringatan Fraud: QR Code Palsu / Terindikasi Manipulasi!",
     );
   }
 
@@ -164,7 +164,7 @@ const verifyKiosQr = async (qrToken) => {
 
   if (!parts.kode_kios) {
     throw new BadRequestError(
-      "Peringatan Fraud: Identitas kode kios tidak ditemukan dalam token QR!"
+      "Peringatan Fraud: Identitas kode kios tidak ditemukan dalam token QR!",
     );
   }
 
@@ -174,13 +174,19 @@ const verifyKiosQr = async (qrToken) => {
 
   if (!kios) {
     throw new NotFoundError(
-      `Kios dengan kode '${parts.kode_kios}' tidak ditemukan di database resmi pasar`
+      `Kios dengan kode '${parts.kode_kios}' tidak ditemukan di database resmi pasar`,
+    );
+  }
+
+  if (!kios.is_active) {
+    throw new BadRequestError(
+      `Kios '${kios.kode_kios}' sedang berstatus nonaktif dan tidak dapat dilakukan penagihan.`,
     );
   }
 
   if (kios.qr_token && kios.qr_token !== qrToken) {
     throw new BadRequestError(
-      "Peringatan Fraud: QR Code ini sudah tidak berlaku atau telah diperbarui oleh Admin!"
+      "Peringatan Fraud: QR Code ini sudah tidak berlaku atau telah diperbarui oleh Admin!",
     );
   }
 
@@ -191,6 +197,7 @@ const verifyKiosQr = async (qrToken) => {
     jenis_dagangan: kios.jenis_dagangan,
     lantai: kios.lantai,
     tarif: kios.tarif_retribusi,
+    is_active: kios.is_active,
     is_basement: kios.lantai === "BASEMENT",
   };
 };
@@ -210,7 +217,7 @@ const listAllKios = async () => {
         qrImageUrl = await renderQrImage(k.qr_token);
       }
       return formatKiosResponse(k, qrImageUrl);
-    })
+    }),
   );
 };
 
