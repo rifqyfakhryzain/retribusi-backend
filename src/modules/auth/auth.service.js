@@ -2,7 +2,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const prisma = require("../../config/prisma.js");
 const env = require("../../config/env.js");
-const { UnauthorizedError } = require("../../utils/errors.js");
+const { UnauthorizedError, ForbiddenError } = require("../../utils/errors.js");
 
 const prosesLogin = async (username, password) => {
   const user = await prisma.user.findUnique({ where: { username } });
@@ -15,6 +15,12 @@ const prosesLogin = async (username, password) => {
     throw new UnauthorizedError("Username atau password salah");
   }
 
+  if (!user.is_active) {
+    throw new ForbiddenError(
+      "Akun Anda sedang nonaktif. Silakan hubungi Admin PT. Bangun Niaga Perkasa.",
+    );
+  }
+
   const token = jwt.sign(
     {
       id: user.id,
@@ -23,7 +29,7 @@ const prosesLogin = async (username, password) => {
       role: user.role,
     },
     env.JWT_SECRET,
-    { expiresIn: env.JWT_EXPIRES_IN }
+    { expiresIn: env.JWT_EXPIRES_IN },
   );
 
   return {
@@ -33,6 +39,7 @@ const prosesLogin = async (username, password) => {
       nama: user.nama,
       username: user.username,
       role: user.role,
+      is_active: user.is_active,
     },
   };
 };
