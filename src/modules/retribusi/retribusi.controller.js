@@ -1,6 +1,7 @@
 const retribusiService = require("./retribusi.service.js");
 const { sendSuccess } = require("../../utils/response.js");
 const { eventBus, EVENTS } = require("../../utils/eventBus.js");
+const { FraudAlertError } = require("../../utils/errors.js");
 
 /**
  * Controller: Pembayaran Retribusi (Petugas Lapangan)
@@ -26,10 +27,20 @@ const bayarRetribusi = async (req, res, next) => {
       res,
       `Pembayaran retribusi kios ${result.kode_kios} berhasil diverifikasi dan disetorkan!`,
       result,
-      201
+      201,
     );
   } catch (error) {
-    eventBus.emit(EVENTS.FRAUD_TERDETEKSI, { message: error.message });
+    if (error instanceof FraudAlertError || error.isFraud) {
+      eventBus.emit(EVENTS.FRAUD_TERDETEKSI, {
+        message: error.message,
+        data: error.details || {
+          petugas: req.user?.nama || req.user?.username || "Petugas",
+          latitude: req.body?.latitude,
+          longitude: req.body?.longitude,
+          accuracy: req.body?.accuracy,
+        },
+      });
+    }
     next(error);
   }
 };
@@ -48,7 +59,7 @@ const getRiwayatPetugas = async (req, res, next) => {
 };
 
 /**
- * Controller: Seluruh Log Transaksi untuk Dasbor Monitoring Admin UPTD
+ * Controller: Seluruh Log Transaksi untuk Dasbor Monitoring PT. Bangun Niaga Perkasa
  * Mendukung query params: ?tanggal=YYYY-MM-DD & limit=100
  */
 const getAllTransactions = async (req, res, next) => {
