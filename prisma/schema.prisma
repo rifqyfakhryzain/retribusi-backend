@@ -12,6 +12,7 @@ datasource db {
 enum Role {
   ADMIN
   PETUGAS
+  KEPALA_CABANG
 }
 
 model user {
@@ -20,6 +21,7 @@ model user {
   username   String                @unique
   password   String
   role       Role                  @default(PETUGAS)
+  is_active  Boolean               @default(true)
   created_at DateTime              @default(now())
   updated_at DateTime              @updatedAt
   transaksi  transaksi_retribusi[]
@@ -39,6 +41,7 @@ model kios {
   lantai          LantaiKios            @default(LANTAI_1)
   tarif_retribusi Float                 @default(5000) // Tarif harian (Rp 5.000)
   qr_token        String                @db.Text       // Token digital signature yang tersimpan
+  is_active       Boolean               @default(true)
   created_at      DateTime              @default(now())
   updated_at      DateTime              @updatedAt
   transaksi       transaksi_retribusi[]
