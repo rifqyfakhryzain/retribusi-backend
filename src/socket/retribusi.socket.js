@@ -11,16 +11,24 @@ const initRetribusiSocket = (io) => {
       data,
       timestamp: new Date(),
     });
-    console.log(`[Socket.io] Siaran transaksi_baru dipancarkan untuk kios: ${data.kode_kios}`);
+    console.log(
+      `[Socket.io] Siaran transaksi_baru dipancarkan untuk kios: ${data.kode_kios}`,
+    );
   });
 
-  eventBus.on(EVENTS.FRAUD_TERDETEKSI, (data) => {
+  eventBus.on(EVENTS.FRAUD_TERDETEKSI, (payload) => {
     io.emit("fraud_terdeteksi", {
       type: "FRAUD_REJECTED",
-      message: data.message,
+      message: payload.message,
+      data: payload.data || null,
       timestamp: new Date(),
     });
-    console.warn(`[Socket.io] Siaran fraud_terdeteksi dipancarkan: ${data.message}`);
+    const kiosTag = payload.data?.kode_kios
+      ? ` [Kios: ${payload.data.kode_kios}]`
+      : "";
+    console.warn(
+      `[Socket.io] Siaran fraud_terdeteksi dipancarkan${kiosTag}: ${payload.message}`,
+    );
   });
 };
 
