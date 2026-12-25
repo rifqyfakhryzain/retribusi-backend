@@ -54,9 +54,46 @@ const getKiosDetail = async (req, res, next) => {
   }
 };
 
+/**
+ * Controller untuk memperbarui data kios (kode_kios dikunci)
+ * Akses: Khusus Role ADMIN
+ */
+const updateKios = async (req, res, next) => {
+  try {
+    const result = await qrcodeService.updateKios(req.params.id, req.body);
+    const message = result.qr_regenerated
+      ? "Data kios berhasil diperbarui dan QR Code telah diterbitkan ulang"
+      : "Data kios berhasil diperbarui";
+    return sendSuccess(res, message, result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Controller untuk mengaktifkan atau menonaktifkan status kios (soft delete)
+ * Akses: Khusus Role ADMIN
+ */
+const updateKiosStatus = async (req, res, next) => {
+  try {
+    const result = await qrcodeService.updateKiosStatus(
+      req.params.id,
+      req.body.is_active,
+    );
+    const message = result.is_active
+      ? "Kios berhasil diaktifkan kembali"
+      : "Kios berhasil dinonaktifkan";
+    return sendSuccess(res, message, result);
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   generateKiosQr,
   verifyKiosQr,
   listKios,
   getKiosDetail,
+  updateKios,
+  updateKiosStatus,
 };
