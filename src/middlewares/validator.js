@@ -1,6 +1,24 @@
 const { sendError } = require("../utils/response.js");
 
 /**
+ * Menyimpan hasil validasi Zod ke objek request.
+ * Pada Express v5, req.query berupa getter read-only sehingga perlu di-shadow via defineProperty.
+ */
+const applyValidated = (req, target, parsed) => {
+  if (target === "query") {
+    Object.defineProperty(req, "query", {
+      value: parsed,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
+    return;
+  }
+
+  req[target] = parsed;
+};
+
+/**
  * Middleware validasi skema Zod untuk req.body, req.query, atau req.params
  * @param {import("zod").ZodSchema | { body?: import("zod").ZodSchema, query?: import("zod").ZodSchema, params?: import("zod").ZodSchema }} schema
  * @param {"body" | "query" | "params"} [target="body"]
@@ -8,11 +26,11 @@ const { sendError } = require("../utils/response.js");
 const validate = (schema, target = "body") => (req, res, next) => {
   try {
     if (schema && (schema.body || schema.query || schema.params)) {
-      if (schema.body) req.body = schema.body.parse(req.body);
-      if (schema.query) req.query = schema.query.parse(req.query);
-      if (schema.params) req.params = schema.params.parse(req.params);
+      if (schema.body) applyValidated(req, "body", schema.body.parse(req.body));
+      if (schema.query) applyValidated(req, "query", schema.query.parse(req.query));
+      if (schema.params) applyValidated(req, "params", schema.params.parse(req.params));
     } else {
-      req[target] = schema.parse(req[target]);
+      applyValidated(req, target, schema.parse(req[target]));
     }
     next();
   } catch (error) {
