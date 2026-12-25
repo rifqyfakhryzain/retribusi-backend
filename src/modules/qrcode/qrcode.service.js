@@ -237,6 +237,83 @@ const getKiosById = async (id) => {
   return formatKiosResponse(kios, qrImageUrl);
 };
 
+/**
+ * Memperbarui data kios (kode_kios dikunci).
+ * Jika lantai atau tarif_retribusi berubah, token QR otomatis diterbitkan ulang.
+ */
+const updateKios = async (
+  id,
+  { nama_pemilik, jenis_dagangan, lantai, tarif_retribusi },
+) => {
+  const existingKios = await prisma.kios.findUnique({
+    where: { id: Number(id) },
+  });
+
+  if (!existingKios) {
+    throw new NotFoundError("Kios tidak ditemukan");
+  }
+
+  const nextLantai = lantai !== undefined ? lantai : existingKios.lantai;
+  const nextTarif =
+    tarif_retribusi !== undefined
+      ? Number(tarif_retribusi)
+      : existingKios.tarif_retribusi;
+
+  const needsQrRegen =
+    nextLantai !== existingKios.lantai ||
+    nextTarif !== existingKios.tarif_retribusi;
+
+  const updateData = {};
+  if (nama_pemilik !== undefined) updateData.nama_pemilik = nama_pemilik;
+  if (jenis_dagangan !== undefined) updateData.jenis_dagangan = jenis_dagangan;
+  if (lantai !== undefined) updateData.lantai = nextLantai;
+  if (tarif_retribusi !== undefined) updateData.tarif_retribusi = nextTarif;
+
+  if (needsQrRegen) {
+    const payload = formatPayload(
+      existingKios.kode_kios,
+      nextLantai,
+      nextTarif,
+    );
+    const signature = generateSignature(payload);
+    updateData.qr_token = createQrToken(payload, signature);
+  }
+
+  const updatedKios = await prisma.kios.update({
+    where: { id: existingKios.id },
+    data: updateData,
+  });
+
+  const qrImageUrl = updatedKios.qr_token
+    ? await renderQrImage(updatedKios.qr_token)
+    : null;
+
+  return {
+    ...formatKiosResponse(updatedKios, qrImageUrl),
+    qr_regenerated: needsQrRegen,
+  };
+};
+
+/**
+ * Mengaktifkan atau menonaktifkan kios (soft delete) tanpa menghapus riwayat transaksi
+ */
+const updateKiosStatus = async (id, isActive) => {
+  const existingKios = await prisma.kios.findUnique({
+    where: { id: Number(id) },
+  });
+
+  if (!existingKios) {
+    throw new NotFoundError("Kios tidak ditemukan");
+  }
+
+  const updatedKios = await prisma.kios.update({
+    where: { id: existingKios.id },
+    data: { is_active: isActive },
+  });
+
+  return formatKiosResponse(updatedKios);
+};
+
 module.exports = {
   formatPayload,
   generateSignature,
@@ -248,4 +325,6 @@ module.exports = {
   verifyKiosQr,
   listAllKios,
   getKiosById,
+  updateKios,
+  updateKiosStatus,
 };
