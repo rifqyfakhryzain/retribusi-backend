@@ -37,7 +37,32 @@ router.get(
   "/kios/:id",
   verifyToken,
   authorizeRole("ADMIN", "KEPALA_CABANG"),
+  validate(qrcodeSchema.kiosIdParams, "params"),
   qrcodeController.getKiosDetail
+);
+
+// PUT /api/qrcode/kios/:id - Khusus ADMIN (Edit data/tarif kios, kode_kios dikunci)
+router.put(
+  "/kios/:id",
+  verifyToken,
+  authorizeRole("ADMIN"),
+  validate({
+    params: qrcodeSchema.kiosIdParams,
+    body: qrcodeSchema.updateKios,
+  }),
+  qrcodeController.updateKios
+);
+
+// PATCH /api/qrcode/kios/:id/status - Khusus ADMIN (Soft delete / toggle status aktif kios)
+router.patch(
+  "/kios/:id/status",
+  verifyToken,
+  authorizeRole("ADMIN"),
+  validate({
+    params: qrcodeSchema.kiosIdParams,
+    body: qrcodeSchema.updateKiosStatus,
+  }),
+  qrcodeController.updateKiosStatus
 );
 
 module.exports = router;
