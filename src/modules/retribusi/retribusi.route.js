@@ -13,20 +13,20 @@ const {
   authorizeRole,
 } = require("../../middlewares/auth.middleware.js");
 
-// POST /api/retribusi/bayar - Petugas melakukan pelunasan retribusi
+// POST /api/retribusi/bayar - Khusus PETUGAS melakukan pelunasan retribusi
 router.post(
   "/bayar",
   verifyToken,
-  authorizeRole("PETUGAS", "ADMIN"),
+  authorizeRole("PETUGAS"),
   validate(bayarRetribusiSchema),
   retribusiController.bayarRetribusi,
 );
 
-// GET /api/retribusi/riwayat - Riwayat penagihan petugas sesi hari ini
+// GET /api/retribusi/riwayat - Riwayat penagihan khusus PETUGAS sesi hari ini
 router.get(
   "/riwayat",
   verifyToken,
-  authorizeRole("PETUGAS", "ADMIN"),
+  authorizeRole("PETUGAS"),
   retribusiController.getRiwayatPetugas,
 );
 
