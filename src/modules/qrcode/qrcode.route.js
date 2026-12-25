@@ -6,7 +6,7 @@ const qrcodeSchema = require("./qrcode.schema");
 const validate = require("../../middlewares/validator");
 const { verifyToken, authorizeRole } = require("../../middlewares/auth.middleware");
 
-// POST /api/qrcode/generate - Khusus ADMIN (UPTD Pasar)
+// POST /api/qrcode/generate - Khusus ADMIN (PT. Bangun Niaga Perkasa)
 router.post(
   "/generate",
   verifyToken,
@@ -15,25 +15,28 @@ router.post(
   qrcodeController.generateKiosQr
 );
 
-// POST /api/qrcode/verify - Terproteksi (PETUGAS & ADMIN)
+// POST /api/qrcode/verify - Khusus PETUGAS
 router.post(
   "/verify",
   verifyToken,
+  authorizeRole("PETUGAS"),
   validate(qrcodeSchema.verify),
   qrcodeController.verifyKiosQr
 );
 
-// GET /api/qrcode/kios - Terproteksi (Daftar semua kios dan gambar QR-nya)
+// GET /api/qrcode/kios - Khusus ADMIN & KEPALA_CABANG (Read-Only)
 router.get(
   "/kios",
   verifyToken,
+  authorizeRole("ADMIN", "KEPALA_CABANG"),
   qrcodeController.listKios
 );
 
-// GET /api/qrcode/kios/:id - Terproteksi (Detail kios & gambar QR)
+// GET /api/qrcode/kios/:id - Khusus ADMIN & KEPALA_CABANG (Read-Only)
 router.get(
   "/kios/:id",
   verifyToken,
+  authorizeRole("ADMIN", "KEPALA_CABANG"),
   qrcodeController.getKiosDetail
 );
 
