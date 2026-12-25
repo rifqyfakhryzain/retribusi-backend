@@ -3,7 +3,7 @@ const { sendSuccess } = require("../../utils/response.js");
 
 /**
  * Controller untuk menerbitkan QR Code lapak pedagang baru
- * Akses: Khusus Role ADMIN (UPTD Pasar)
+ * Akses: Khusus Role ADMIN (PT. Bangun Niaga Perkasa)
  */
 const generateKiosQr = async (req, res, next) => {
   try {
@@ -16,7 +16,7 @@ const generateKiosQr = async (req, res, next) => {
 
 /**
  * Controller untuk memverifikasi keaslian QR Code saat dipindai kamera petugas
- * Akses: PETUGAS & ADMIN
+ * Akses: Khusus PETUGAS
  */
 const verifyKiosQr = async (req, res, next) => {
   try {
@@ -30,7 +30,7 @@ const verifyKiosQr = async (req, res, next) => {
 
 /**
  * Controller untuk mengambil seluruh daftar kios beserta gambar QR Code-nya
- * Akses: ADMIN & PETUGAS
+ * Akses: ADMIN & KEPALA_CABANG (Read-Only)
  */
 const listKios = async (req, res, next) => {
   try {
@@ -43,6 +43,7 @@ const listKios = async (req, res, next) => {
 
 /**
  * Controller untuk mengambil detail kios berdasarkan ID
+ * Akses: ADMIN & KEPALA_CABANG (Read-Only)
  */
 const getKiosDetail = async (req, res, next) => {
   try {
